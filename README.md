@@ -1,64 +1,160 @@
-# Meeting 4, Module 3 — Starter Files
+# מאגר התרגול — קורס DevOps
 
-This directory contains the application files for the Docker exercise.
+**Sprint Tech Academy · חיינן קבולי**
 
-## Files provided
+זה המאגר שמלווה את הקורס מתחילתו ועד סופו. אותה אפליקציה קטנה אחת עוברת איתנו
+דרך כל הכלים: ב-Git מנהלים אותה, ב-Docker אורזים אותה, ב-Kubernetes מריצים אותה,
+ובהמשך גם נאטמט את כל הדרך.
 
-- `app.py`
-- `requirements.txt`
+הבחירה באפליקציה אחת קטנה היא בכוונה. המטרה היא ללמוד את **הכלים**, ולא להיאבק
+בקוד — ולכן האפליקציה עצמה היא שרת Flask שמחזיר שורת טקסט, וזה כל מה שהיא עושה.
 
-Your task is to create:
+---
 
-- `Dockerfile`
-- `.dockerignore`
+## מה יש כאן
 
-## Goal
+```
+.
+├── app.py                  # שרת Flask, מאזין על פורט 5000
+├── requirements.txt        # התלויות
+├── Dockerfile              # מתכון לבניית ה-image
+├── .dockerignore           # מה לא נשלח ל-build context
+├── k8s/                    # מניפסטים של Kubernetes
+│   ├── 01-deployment.yaml
+│   ├── 02-service.yaml
+│   ├── 03-configmap.yaml
+│   ├── 04-secret.example.yaml
+│   ├── 05-deployment-with-config.yaml
+│   ├── 06-hpa.yaml
+│   └── README.md
+└── README.md               # הקובץ הזה
+```
 
-Build a Docker image for the application and run it locally.
+## מה שייך לאיזה מפגש
 
-## Requirements
+| מפגש | נושא | מה נוגעים בו כאן |
+|---|---|---|
+| 2 | Git | `git clone`, ענפים, commits — על המאגר הזה עצמו |
+| 3 | Docker: יסודות | מריצים images מוכנות. לא נוגעים בקוד |
+| 4 | Docker: בנייה | `Dockerfile`, `docker build`, `docker run` |
+| 5 | Kubernetes: יסודות | `k8s/01-deployment.yaml`, `k8s/02-service.yaml` |
+| 6 | Kubernetes: הפעלה | `k8s/03`–`k8s/06` — הגדרות, סודות, קנה מידה |
+| 7 | CI/CD | כאן נוסיף קובץ workflow שיריץ הכל אוטומטית |
 
-Your Dockerfile should:
+הטבלה הזו גם אומרת לכם מה **לא** צריך להבין עדיין. אם אתם במפגש 4 ותיקיית `k8s`
+נראית לכם סתומה — זה בסדר גמור, היא לא בשבילכם עדיין.
 
-1. Use `python:3.11-slim` as the base image.
-2. Set `/app` as the working directory.
-3. Copy and install the Python dependencies.
-4. Copy the application code.
-5. Start the application with Python.
+---
 
-## Build
+## לפני שמתחילים — בדיקת מוכנות
+
+שתי פקודות שמאמתות שהסביבה מוכנה. הריצו אותן לפני מפגש 4:
 
 ```bash
-docker build -t docker-demo .
+docker --version
 ```
-
-## Run
 
 ```bash
-docker run --rm -p 8080:5000 docker-demo
+kubectl version --client
 ```
 
-Open:
+שתיהן צריכות להחזיר מספר גרסה. אם `docker` לא מוכר — Docker Desktop לא מותקן
+או לא רץ. אם `kubectl` לא מוכר — הוא מגיע יחד עם Docker Desktop, ולפעמים
+צריך לסגור ולפתוח את הטרמינל מחדש.
 
-- http://localhost:8080
-- http://localhost:8080/health
+> `kubectl` נדרש רק ממפגש 5. אין בעיה להתחיל בלעדיו.
 
-## Optional local run without Docker
+---
 
-macOS / Linux:
+## הרצה מהירה — Docker (מפגשים 3–4)
+
+בונים את ה-image:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+docker build -t flask-demo:1.0 .
 ```
 
-Windows PowerShell:
+מריצים אותה כ-container ברקע, עם מיפוי פורט:
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python app.py
+```bash
+docker run -d --name flask-demo -p 8080:5000 flask-demo:1.0
 ```
+
+ופותחים דפדפן ל-<http://localhost:8080>.
+
+בדיקה מה רץ, ואיך מנקים:
+
+```bash
+docker ps
+docker logs flask-demo
+docker stop flask-demo && docker rm flask-demo
+```
+
+## הרצה מהירה — Kubernetes (מפגשים 5–6)
+
+מריצים על אשכול מקומי (Kubernetes של Docker Desktop):
+
+```bash
+kubectl apply -f k8s/01-deployment.yaml
+kubectl apply -f k8s/02-service.yaml
+kubectl port-forward svc/flask-demo 8080:5000
+```
+
+ושוב לדפדפן, <http://localhost:8080>.
+
+**לתרגול המלא — עם הפלט הצפוי מכל פקודה ומה לעשות כשמשהו נראה אחר —
+ראו את דף המעבדה של מפגשים 5–6.** הוא מכסה גם את הפעלת האשכול מאפס.
+
+---
+
+## שני מוסכמות שכדאי להכיר
+
+**התג הוא `1.0`, לא `latest`.** זו לא קפדנות. כשהתג הוא `latest`, Kubernetes
+מנסה כברירת מחדל למשוך את ה-image מהאינטרנט — וייכשל, כי ה-image שבניתם
+קיימת רק על המחשב שלכם. תג מפורש פותר את זה. בהמשך, כשנדבר על גרסאות,
+נראה שזו גם פרקטיקה נכונה בפני עצמה.
+
+**סודות לא נכנסים למאגר. אף פעם.** הקובץ `k8s/04-secret.example.yaml` הוא תבנית
+עם ערך מציין-מקום. אל תשימו בו סיסמה אמיתית. יש `.gitignore` בתיקיית `k8s`
+שחוסם `secret.yaml`, והדרך המומלצת לתרגיל היא ליצור את הסוד בפקודה, בלי קובץ בכלל:
+
+```bash
+kubectl create secret generic db-secret --from-literal=DB_PASSWORD=s3cr3t
+```
+
+הסיבה שאני מדגיש את זה כאן, ולא רק במפגש 6: היסטוריית Git זוכרת הכל.
+סוד שנדחף פעם אחת נשאר שם גם אחרי שמוחקים את הקובץ.
+
+---
+
+## איך לעבוד עם המאגר
+
+הקורס הוא קורס וידאו, ולכן ההמלצה שלי היא לא לצפות ואז לתרגל, אלא **לעצור באמצע**:
+בסוף כל מודול, עצרו את הסרטון, פתחו טרמינל, והריצו את מה שראיתם. גם אם זה
+מרגיש איטי — זה ההבדל בין להבין איך Kubernetes עובד לבין לדעת להפעיל אותו.
+
+מומלץ לעבוד על ענף משלכם ולא על `main`:
+
+```bash
+git checkout -b my-practice
+```
+
+ככה אתם יכולים לשבור, למחוק ולנסות בלי לדאוג. ואם משהו הסתבך לגמרי,
+תמיד אפשר להתחיל ענף חדש מ-`main` הנקי.
+
+---
+
+## נתקעתם?
+
+הדרך היעילה לבקש עזרה, ובכלל לאבחן בעצמכם, היא לאסוף שלושה דברים:
+
+1. הפקודה המדויקת שהרצתם
+2. הפלט המלא שקיבלתם — לא תיאור שלו, אלא העתקה
+3. ואם זה נוגע ל-Kubernetes, גם הפלט של:
+
+```bash
+kubectl describe pod <שם-ה-Pod>
+```
+
+עם שלושת אלה אפשר לאבחן כמעט כל תקלה. בדף המעבדה יש טבלת תקלות שמכסה
+את מה שנופל בפועל — כולל כל מצבי ה-Pod ומה לעשות בכל אחד.
