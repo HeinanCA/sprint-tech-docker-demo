@@ -19,6 +19,9 @@
 ├── requirements.txt        # התלויות
 ├── Dockerfile              # מתכון לבניית ה-image
 ├── .dockerignore           # מה לא נשלח ל-build context
+├── test_app.py             # שתי בדיקות, בשביל הצינור במפגש 7
+├── setup.cfg               # הגדרות flake8
+├── .gitignore              # מה לא נכנס ל-Git
 ├── k8s/                    # מניפסטים של Kubernetes
 │   ├── 01-deployment.yaml
 │   ├── 02-service.yaml
@@ -27,8 +30,30 @@
 │   ├── 05-deployment-with-config.yaml
 │   ├── 06-hpa.yaml
 │   └── README.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml          # צינור ה-CI — מפגש 7
+├── terraform/              # תשתית כקוד — מפגש 8
+│   ├── main.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   ├── staging.tfvars
+│   ├── prod.tfvars
+│   ├── modules/web/        # אותם משאבים, כמודול לשימוש חוזר
+│   └── README.md
+├── monitoring/             # ניטור והתראות — מפגש 9
+│   ├── docker-compose.yml
+│   ├── prometheus.yml
+│   ├── alert.rules.yml
+│   ├── alertmanager.yml
+│   ├── app_with_metrics.py
+│   ├── grafana-dashboard.json
+│   └── README.md
 └── README.md               # הקובץ הזה
 ```
+
+לכל אחת משלוש התיקיות `k8s`, `terraform` ו-`monitoring` יש README משלה,
+עם הפקודות, הפלט הצפוי, וטבלת תקלות. התחילו משם כשאתם מגיעים למפגש שלה.
 
 ## מה שייך לאיזה מפגש
 
@@ -39,10 +64,44 @@
 | 4 | Docker: בנייה | `Dockerfile`, `docker build`, `docker run` |
 | 5 | Kubernetes: יסודות | `k8s/01-deployment.yaml`, `k8s/02-service.yaml` |
 | 6 | Kubernetes: הפעלה | `k8s/03`–`k8s/06` — הגדרות, סודות, קנה מידה |
-| 7 | CI/CD | כאן נוסיף קובץ workflow שיריץ הכל אוטומטית |
+| 7 | CI/CD | `.github/workflows/ci.yml` — הצינור שמריץ הכל אוטומטית |
+| 8 | Terraform | `terraform/` — תשתית כקוד, `plan` ו-`apply` |
+| 9 | ניטור והתראות | `monitoring/` — Prometheus, Grafana, Alertmanager |
 
 הטבלה הזו גם אומרת לכם מה **לא** צריך להבין עדיין. אם אתם במפגש 4 ותיקיית `k8s`
 נראית לכם סתומה — זה בסדר גמור, היא לא בשבילכם עדיין.
+
+---
+
+## סדר הרצה
+
+המעבדות בנויות אחת על השנייה, ולכן הסדר לא שרירותי:
+
+| # | מפגש | מה מריצים | לפני שממשיכים |
+|---|---|---|---|
+| 1 | 4 | `docker build` ואז `docker run -p 8080:5000` | `docker stop flask-demo && docker rm flask-demo` |
+| 2 | 5–6 | `kubectl apply -f k8s/...` | `kubectl delete -f k8s/` |
+| 3 | 7 | לדחוף לענף ולראות את הצינור ב-GitHub | — |
+| 4 | 8 | `terraform init` → `plan` → `apply` | **`terraform destroy` — חובה** |
+| 5 | 9 | `docker compose up -d` בתיקיית `monitoring` | `docker compose down` |
+
+### ⚠️ ה-`destroy` שבין מפגש 8 למפגש 9
+
+זה השלב היחיד בקורס שדילוג עליו ישבור לכם את המעבדה הבאה.
+
+ה-container שמפגש 8 מקים, `tf-web`, יושב על פורט **8080** — אותו פורט שהאפליקציה
+צריכה במפגש 9. ואם עשיתם את מודול 2 של מפגש 8 והחלפתם את הפורט ל-**9090**,
+זה בדיוק הפורט של Prometheus.
+
+לכן, בסוף מעבדת Terraform:
+
+```bash
+cd terraform && terraform destroy
+```
+
+בלי זה, מפגש 9 יקבל אותך עם `port is already allocated`, ותבזבזו רבע שעה
+על לחפש למה. `destroy` הוא לא ניקיון של אחר כך — הוא חלק מהמעבדה, והוא גם
+מלמד את החצי השני של מחזור החיים של Terraform.
 
 ---
 
